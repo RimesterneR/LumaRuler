@@ -1,0 +1,40 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    name: Compile, test and package (debug signature)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # The Android SDK (platforms + build-tools) is preinstalled on hosted Windows
+      # runners and exported as ANDROID_HOME, which build.ps1 picks up automatically.
+      - name: Build
+        shell: pwsh
+        run: .\build.cmd -ForceDebugSigning
+
+      # Release signing is intentionally absent from CI: the keystore lives outside the
+      # repository and is only used for tagged builds made by a maintainer's machine.
+      - name: Attach checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem dist -Filter *.sha256 | ForEach-Object { Get-Content $_.FullName }
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumaruler-debug-apk
+          path: dist/*.apk
+          if-no-files-found: error
